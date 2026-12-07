@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    repeatable (1.2.1)
+    repeatable (1.3.0)
       sorbet-runtime
 
 GEM
