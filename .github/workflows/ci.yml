@@ -28,7 +28,7 @@ jobs:
           - ruby-version: '3.4'
             coverage: 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Remove Gemfile.lock for older Ruby versions
         if: ${{ fromJSON(matrix.ruby-version) < 3.2 }}
         run: rm Gemfile.lock
@@ -50,7 +50,7 @@ jobs:
   Standard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -61,7 +61,7 @@ jobs:
   Sorbet:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
