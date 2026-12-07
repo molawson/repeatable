@@ -21,11 +21,12 @@ jobs:
           - '2.7' # deprecated
           - '3.0' # deprecated
           - '3.1' # deprecated
-          - '3.2'
+          - '3.2' # deprecated
           - '3.3'
           - '3.4'
+          - '4.0'
         include:
-          - ruby-version: '3.4'
+          - ruby-version: '4.0'
             coverage: 'true'
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +55,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: '4.0'
           bundler-cache: true
       - name: Run Standard
         run: bundle exec rake standard
@@ -65,7 +66,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: '4.0'
           bundler-cache: true
       - name: Check gem RBI files
         run: bin/tapioca gem --verify
