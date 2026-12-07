@@ -2,6 +2,11 @@
 
 ### Unreleased
 
+Chores:
+
+* Add support for Ruby 4.0
+* Deprecate support for Ruby 3.2
+
 [Commits](https://github.com/molawson/repeatable/compare/v1.2.1...main)
 
 ### 1.2.1 (2025-09-09)

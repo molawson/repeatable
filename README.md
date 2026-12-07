@@ -199,10 +199,10 @@ Repeatable::Schedule.new(union) == Repeatable::Schedule.new(another_union)
 
 ## Ruby version support
 
-Currently tested and supported: 
-- 3.2
+Currently tested and supported:
 - 3.3
 - 3.4
+- 4.0
 
 Deprecated (currently tested but have reached EOL and will be unsupported in the next major version):
 - 2.5
@@ -210,6 +210,7 @@ Deprecated (currently tested but have reached EOL and will be unsupported in the
 - 2.7
 - 3.0
 - 3.1
+- 3.2
 
 The supported versions will roughly track with versions that are currently maintained by the Ruby core team.
 
