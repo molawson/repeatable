@@ -2,7 +2,6 @@
 
 if ENV["COVERAGE"] == "true"
   require "simplecov"
-  require "simplecov_json_formatter"
 
   SimpleCov.start do
     SimpleCov.formatter SimpleCov::Formatter::JSONFormatter

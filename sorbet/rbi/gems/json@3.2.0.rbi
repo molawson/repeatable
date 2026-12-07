@@ -5,31 +5,18 @@
 # Please instead update this file by running `bin/tapioca gem json`.
 
 
-class Array
-  include ::Enumerable
-  include ::JSON::Ext::Generator::GeneratorMethods::Array
-end
-
-class FalseClass
-  include ::JSON::Ext::Generator::GeneratorMethods::FalseClass
-end
-
-class Float < ::Numeric
-  include ::JSON::Ext::Generator::GeneratorMethods::Float
-end
-
-class Hash
-  include ::Enumerable
-  include ::JSON::Ext::Generator::GeneratorMethods::Hash
-end
-
-class Integer < ::Numeric
-  include ::JSON::Ext::Generator::GeneratorMethods::Integer
-end
-
 # = JavaScript \Object Notation (\JSON)
 #
 # \JSON is a lightweight data-interchange format.
+#
+# \JSON is easy for us humans to read and write,
+# and equally simple for machines to read (parse) and write (generate).
+#
+# \JSON is language-independent, making it an ideal interchange format
+# for applications in differing programming languages
+# and on differing operating systems.
+#
+# == \JSON Values
 #
 # A \JSON value is one of the following:
 # - Double-quoted text:  <tt>"foo"</tt>.
@@ -60,13 +47,13 @@ end
 #
 # You can parse a \String containing \JSON data using
 # either of two methods:
-# - <tt>JSON.parse(source, opts)</tt>
-# - <tt>JSON.parse!(source, opts)</tt>
+# - <tt>JSON.parse(source, **opts)</tt>
+# - <tt>JSON.parse!(source, **opts)</tt>
 #
 # where
 # - +source+ is a Ruby object.
-# - +opts+ is a \Hash object containing options
-#   that control both input allowed and output formatting.
+# - +opts+ are keyword arguments that control both input
+#   allowed and output formatting.
 #
 # The difference between the two methods
 # is that JSON.parse! omits some checks
@@ -118,7 +105,7 @@ end
 #   ruby # => 1.0
 #   ruby.class # => Float
 #   ruby = JSON.parse('2.0e2')
-#   ruby # => 200
+#   ruby # => 200.0
 #   ruby.class # => Float
 # Boolean:
 #   ruby = JSON.parse('true')
@@ -134,39 +121,35 @@ end
 #
 # ==== Parsing Options
 #
-# ====== Input Options
+# ===== Input Options
 #
 # Option +max_nesting+ (\Integer) specifies the maximum nesting depth allowed;
-# defaults to +100+; specify +false+ to disable depth checking.
+# defaults to +100+;
+# You can set it to +false+ to disable depth checking entirely, but that is dangerous
+# when parsing untrusted input.
 #
-# With the default, +false+:
+# With the default, +100+:
 #   source = '[0, [1, [2, [3]]]]'
 #   ruby = JSON.parse(source)
 #   ruby # => [0, [1, [2, [3]]]]
 # Too deep:
 #   # Raises JSON::NestingError (nesting of 2 is too deep):
-#   JSON.parse(source, {max_nesting: 1})
+#   JSON.parse(source, max_nesting: 1)
 # Bad value:
-#   # Raises TypeError (wrong argument type Symbol (expected Fixnum)):
-#   JSON.parse(source, {max_nesting: :foo})
+#   # Raises TypeError (no implicit conversion of Symbol into Integer):
+#   JSON.parse(source, max_nesting: :foo)
 #
 # ---
 #
 # Option +allow_duplicate_key+ specifies whether duplicate keys in objects
 # should be ignored or cause an error to be raised:
 #
-# When not specified:
-#   # The last value is used and a deprecation warning emitted.
-#   JSON.parse('{"a": 1, "a":2}') => {"a" => 2}
-#   # waring: detected duplicate keys in JSON object.
-#   # This will raise an error in json 3.0 unless enabled via `allow_duplicate_key: true`
+# When set to +false+, the default:
+#   JSON.parse('{"a": 1, "a": 2}') # duplicate key "a" at line 1 column 1 (JSON::ParserError)
 #
-# When set to `+true+`
+# When set to +true+:
 #   # The last value is used.
-#   JSON.parse('{"a": 1, "a":2}') => {"a" => 2}
-#
-# When set to `+false+`, the future default:
-#   JSON.parse('{"a": 1, "a":2}') => duplicate key at line 1 column 1 (JSON::ParserError)
+#   JSON.parse('{"a": 1, "a": 2}', allow_duplicate_key: true) # => {"a" => 2}
 #
 # ---
 #
@@ -175,15 +158,15 @@ end
 # defaults to +false+.
 #
 # With the default, +false+:
-#   # Raises JSON::ParserError (225: unexpected token at '[NaN]'):
+#   # Raises JSON::ParserError (unexpected token 'NaN]' at line 1 column 2):
 #   JSON.parse('[NaN]')
-#   # Raises JSON::ParserError (232: unexpected token at '[Infinity]'):
+#   # Raises JSON::ParserError (unexpected token 'Infinity]' at line 1 column 2):
 #   JSON.parse('[Infinity]')
-#   # Raises JSON::ParserError (248: unexpected token at '[-Infinity]'):
+#   # Raises JSON::ParserError (invalid number: '-Infinity]' at line 1 column 2):
 #   JSON.parse('[-Infinity]')
 # Allow:
 #   source = '[NaN, Infinity, -Infinity]'
-#   ruby = JSON.parse(source, {allow_nan: true})
+#   ruby = JSON.parse(source, allow_nan: true)
 #   ruby # => [NaN, Infinity, -Infinity]
 #
 # ---
@@ -198,7 +181,43 @@ end
 # When enabled:
 #   JSON.parse('[1,]', allow_trailing_comma: true) # => [1]
 #
-# ====== Output Options
+# ---
+#
+# Option +allow_comments+ (boolean) specifies whether to allow
+# JavaScript style comments (either <tt>// comment</tt> or <tt>/* comment */</tt>);
+# defaults to +false+.
+#
+# When set to +false+, the default:
+#   JSON.parse('/* comment */ {"a": 1, "a": 2}') # unexpected token '/*' at line 1 column 1 (JSON::ParserError)
+#
+# When set to +true+, comments are ignored:
+#   JSON.parse('/* comment */ {"a": 1} // more comment', allow_comments: true) # => {"a" => 1}
+#
+# ---
+#
+# Option +allow_control_characters+ (boolean) specifies whether to allow
+# unescaped ASCII control characters, such as newlines, in strings;
+# defaults to +false+.
+#
+# With the default, +false+:
+#   JSON.parse(%{"Hello\nWorld"}) # invalid ASCII control character in string: \nWorld" at line 2 column 0 (JSON::ParserError)
+#
+# When enabled:
+#   JSON.parse(%{"Hello\nWorld"}, allow_control_characters: true) # => "Hello\nWorld"
+#
+# ---
+#
+# Option +allow_invalid_escape+ (boolean) specifies whether to ignore backslahes that are followed
+# by an invalid escape character in strings;
+# defaults to +false+.
+#
+# With the default, +false+:
+#   JSON.parse('"Hell\o"') # invalid escape character in string: '\o"' at line 1 column 6 (JSON::ParserError)
+#
+# When enabled:
+#   JSON.parse('"Hell\o"', allow_invalid_escape: true) # => "Hello"
+#
+# ===== Output Options
 #
 # Option +freeze+ (boolean) specifies whether the returned objects will be frozen;
 # defaults to +false+.
@@ -212,8 +231,8 @@ end
 #   ruby = JSON.parse(source)
 #   ruby # => {"a"=>"foo", "b"=>1.0, "c"=>true, "d"=>false, "e"=>nil}
 # Use Symbols:
-#   ruby = JSON.parse(source, {symbolize_names: true})
-#   ruby # => {:a=>"foo", :b=>1.0, :c=>true, :d=>false, :e=>nil}
+#   ruby = JSON.parse(source, symbolize_names: true)
+#   ruby # => {a: "foo", b: 1.0, c: true, d: false, e: nil}
 #
 # ---
 #
@@ -226,7 +245,7 @@ end
 #   ruby = JSON.parse(source)
 #   ruby.class # => Hash
 # Use class \OpenStruct:
-#   ruby = JSON.parse(source, {object_class: OpenStruct})
+#   ruby = JSON.parse(source, object_class: OpenStruct)
 #   ruby # => #<OpenStruct a="foo", b=1.0, c=true, d=false, e=nil>
 #
 # ---
@@ -240,13 +259,8 @@ end
 #   ruby = JSON.parse(source)
 #   ruby.class # => Array
 # Use class \Set:
-#   ruby = JSON.parse(source, {array_class: Set})
-#   ruby # => #<Set: {"foo", 1.0, true, false, nil}>
-#
-# ---
-#
-# Option +create_additions+ (boolean) specifies whether to use \JSON additions in parsing.
-# See {\JSON Additions}[#module-JSON-label-JSON+Additions].
+#   ruby = JSON.parse(source, array_class: Set)
+#   ruby # => Set["foo", 1.0, true, false, nil]
 #
 # === Generating \JSON
 #
@@ -308,27 +322,41 @@ end
 # a \String containing a \JSON string representation of the source:
 #   JSON.generate(:foo) # => '"foo"'
 #   JSON.generate(Complex(0, 0)) # => '"0+0i"'
-#   JSON.generate(Dir.new('.')) # => '"#<Dir>"'
+#   JSON.generate(Dir.new('.')) # => '"#<Dir:0x...>"'
 #
 # ==== Generating Options
 #
-# ====== Input Options
+# ===== Input Options
 #
 # Option +allow_nan+ (boolean) specifies whether
-# +NaN+, +Infinity+, and <tt>-Infinity</tt> may be generated;
+# +NaN+, +Infinity+, and +-Infinity+ may be generated;
 # defaults to +false+.
 #
 # With the default, +false+:
-#   # Raises JSON::GeneratorError (920: NaN not allowed in JSON):
+#   # Raises JSON::GeneratorError (NaN not allowed in JSON):
 #   JSON.generate(JSON::NaN)
-#   # Raises JSON::GeneratorError (917: Infinity not allowed in JSON):
+#   # Raises JSON::GeneratorError (Infinity not allowed in JSON):
 #   JSON.generate(JSON::Infinity)
-#   # Raises JSON::GeneratorError (917: -Infinity not allowed in JSON):
+#   # Raises JSON::GeneratorError (-Infinity not allowed in JSON):
 #   JSON.generate(JSON::MinusInfinity)
 #
 # Allow:
-#   ruby = [Float::NaN, Float::Infinity, Float::MinusInfinity]
-#   JSON.generate(ruby, allow_nan: true) # => '[NaN,Infinity,-Infinity]'
+#   ruby = [Float::NAN, Float::INFINITY, JSON::NaN, JSON::Infinity, JSON::MinusInfinity]
+#   JSON.generate(ruby, allow_nan: true) # => '[NaN,Infinity,NaN,Infinity,-Infinity]'
+#
+# ---
+#
+# Option +allow_duplicate_key+ (boolean) specifies whether
+# hashes with duplicate keys should be allowed or produce an error.
+# Defaults to +false+, which raises an error.
+#
+# With the default, +false+:
+#   JSON.generate({foo: 1, "foo" => 2})
+#   # detected duplicate key "foo" in {foo: 1, "foo" => 2} (JSON::GeneratorError)
+#
+# With +true+:
+#   JSON.generate({foo: 1, "foo" => 2}, allow_duplicate_key: true)
+#   # => '{"foo":1,"foo":2}'
 #
 # ---
 #
@@ -340,10 +368,20 @@ end
 #   JSON.generate(obj) # => '[[[[[[0]]]]]]'
 #
 # Too deep:
-#   # Raises JSON::NestingError (nesting of 2 is too deep):
+#   # Raises JSON::NestingError (nesting of 2 is too deep. Did you try to serialize objects with circular references?):
 #   JSON.generate(obj, max_nesting: 2)
 #
-# ====== Escaping Options
+# With +false+:
+#   obj = []
+#   obj[0] = obj
+#   # Raises SystemStackError (stack level too deep):
+#   JSON.generate(obj, max_nesting: false)
+#
+# Setting +max_nesting+ to +false+ or a very large number can lead to a stack overflow
+# which may leave the process in an unrecoverable state.
+# It is highly discouraged.
+#
+# ===== Escaping Options
 #
 # Options +script_safe+ (boolean) specifies wether <tt>'\u2028'</tt>, <tt>'\u2029'</tt>
 # and <tt>'/'</tt> should be escaped as to make the JSON object safe to interpolate in script
@@ -352,7 +390,7 @@ end
 # Options +ascii_only+ (boolean) specifies wether all characters outside the ASCII range
 # should be escaped.
 #
-# ====== Output Options
+# ===== Output Options
 #
 # The default formatting options generate the most compact
 # \JSON data, all on one line and with no whitespace.
@@ -367,7 +405,6 @@ end
 #   to be inserted after each \JSON object; defaults to the empty \String, <tt>''</tt>.
 # - Option +indent+ (\String) specifies the string (usually spaces) to be
 #   used for indentation; defaults to the empty \String, <tt>''</tt>;
-#   defaults to the empty \String, <tt>''</tt>;
 #   has no effect unless options +array_nl+ or +object_nl+ specify newlines.
 # - Option +space+ (\String) specifies a string (usually a space) to be
 #   inserted after the colon in each \JSON object's pair;
@@ -375,6 +412,19 @@ end
 # - Option +space_before+ (\String) specifies a string (usually a space) to be
 #   inserted before the colon in each \JSON object's pair;
 #   defaults to the empty \String, <tt>''</tt>.
+# - Option +sort_keys+ (boolean or \Proc) controls whether and how the keys of a
+#   hash are sorted when generating the output; defaults to +false+.
+#   When +true+, keys are sorted lexicographically. When a \Proc, it receives
+#   the entire \Hash and must return a \Hash with its pairs in the desired
+#   order, allowing for arbitrary sort orders.
+# - Option +rfc8785+ (boolean) controls whether the generated JSON will be canonicalized
+#   as defined in RFC8785.
+#   Integers are converted to Float before formatting and may be rounded.
+#   Integers outside the finite Float range raise JSON::GeneratorError.
+#   Nonempty +indent+, +space+, +space_before+, +object_nl+, or +array_nl+,
+#   and enabled +ascii_only+, +script_safe+, or +allow_nan+ raise ArgumentError.
+#   JSON.dump defaults +allow_nan+ to +false+ when +rfc8785+ is enabled.
+#   JSON::Fragment contents are inserted as is; the caller must ensure they are canonical.
 #
 # In this example, +obj+ is used first to generate the shortest
 # \JSON data (no whitespace), then again with all formatting options
@@ -400,261 +450,26 @@ end
 #     "foo" : [
 #       "bar",
 #       "baz"
-#   ],
+#     ],
 #     "bat" : {
 #       "bam" : 0,
 #       "bad" : 1
 #     }
 #   }
 #
-# == \JSON Additions
-#
-# When you "round trip" a non-\String object from Ruby to \JSON and back,
-# you have a new \String, instead of the object you began with:
-#   ruby0 = Range.new(0, 2)
-#   json = JSON.generate(ruby0)
-#   json # => '0..2"'
-#   ruby1 = JSON.parse(json)
-#   ruby1 # => '0..2'
-#   ruby1.class # => String
-#
-# You can use \JSON _additions_ to preserve the original object.
-# The addition is an extension of a ruby class, so that:
-# - \JSON.generate stores more information in the \JSON string.
-# - \JSON.parse, called with option +create_additions+,
-#   uses that information to create a proper Ruby object.
-#
-# This example shows a \Range being generated into \JSON
-# and parsed back into Ruby, both without and with
-# the addition for \Range:
-#   ruby = Range.new(0, 2)
-#   # This passage does not use the addition for Range.
-#   json0 = JSON.generate(ruby)
-#   ruby0 = JSON.parse(json0)
-#   # This passage uses the addition for Range.
-#   require 'json/add/range'
-#   json1 = JSON.generate(ruby)
-#   ruby1 = JSON.parse(json1, create_additions: true)
-#   # Make a nice display.
-#   display = <<~EOT
-#     Generated JSON:
-#       Without addition:  #{json0} (#{json0.class})
-#       With addition:     #{json1} (#{json1.class})
-#     Parsed JSON:
-#       Without addition:  #{ruby0.inspect} (#{ruby0.class})
-#       With addition:     #{ruby1.inspect} (#{ruby1.class})
-#   EOT
-#   puts display
-#
-# This output shows the different results:
-#   Generated JSON:
-#     Without addition:  "0..2" (String)
-#     With addition:     {"json_class":"Range","a":[0,2,false]} (String)
-#   Parsed JSON:
-#     Without addition:  "0..2" (String)
-#     With addition:     0..2 (Range)
-#
-# The \JSON module includes additions for certain classes.
-# You can also craft custom additions.
-# See {Custom \JSON Additions}[#module-JSON-label-Custom+JSON+Additions].
-#
-# === Built-in Additions
-#
-# The \JSON module includes additions for certain classes.
-# To use an addition, +require+ its source:
-# - BigDecimal: <tt>require 'json/add/bigdecimal'</tt>
-# - Complex: <tt>require 'json/add/complex'</tt>
-# - Date: <tt>require 'json/add/date'</tt>
-# - DateTime: <tt>require 'json/add/date_time'</tt>
-# - Exception: <tt>require 'json/add/exception'</tt>
-# - OpenStruct: <tt>require 'json/add/ostruct'</tt>
-# - Range: <tt>require 'json/add/range'</tt>
-# - Rational: <tt>require 'json/add/rational'</tt>
-# - Regexp: <tt>require 'json/add/regexp'</tt>
-# - Set: <tt>require 'json/add/set'</tt>
-# - Struct: <tt>require 'json/add/struct'</tt>
-# - Symbol: <tt>require 'json/add/symbol'</tt>
-# - Time: <tt>require 'json/add/time'</tt>
-#
-# To reduce punctuation clutter, the examples below
-# show the generated \JSON via +puts+, rather than the usual +inspect+,
-#
-# \BigDecimal:
-#   require 'json/add/bigdecimal'
-#   ruby0 = BigDecimal(0) # 0.0
-#   json = JSON.generate(ruby0) # {"json_class":"BigDecimal","b":"27:0.0"}
-#   ruby1 = JSON.parse(json, create_additions: true) # 0.0
-#   ruby1.class # => BigDecimal
-#
-# \Complex:
-#   require 'json/add/complex'
-#   ruby0 = Complex(1+0i) # 1+0i
-#   json = JSON.generate(ruby0) # {"json_class":"Complex","r":1,"i":0}
-#   ruby1 = JSON.parse(json, create_additions: true) # 1+0i
-#   ruby1.class # Complex
-#
-# \Date:
-#   require 'json/add/date'
-#   ruby0 = Date.today # 2020-05-02
-#   json = JSON.generate(ruby0) # {"json_class":"Date","y":2020,"m":5,"d":2,"sg":2299161.0}
-#   ruby1 = JSON.parse(json, create_additions: true) # 2020-05-02
-#   ruby1.class # Date
-#
-# \DateTime:
-#   require 'json/add/date_time'
-#   ruby0 = DateTime.now # 2020-05-02T10:38:13-05:00
-#   json = JSON.generate(ruby0) # {"json_class":"DateTime","y":2020,"m":5,"d":2,"H":10,"M":38,"S":13,"of":"-5/24","sg":2299161.0}
-#   ruby1 = JSON.parse(json, create_additions: true) # 2020-05-02T10:38:13-05:00
-#   ruby1.class # DateTime
-#
-# \Exception (and its subclasses including \RuntimeError):
-#   require 'json/add/exception'
-#   ruby0 = Exception.new('A message') # A message
-#   json = JSON.generate(ruby0) # {"json_class":"Exception","m":"A message","b":null}
-#   ruby1 = JSON.parse(json, create_additions: true) # A message
-#   ruby1.class # Exception
-#   ruby0 = RuntimeError.new('Another message') # Another message
-#   json = JSON.generate(ruby0) # {"json_class":"RuntimeError","m":"Another message","b":null}
-#   ruby1 = JSON.parse(json, create_additions: true) # Another message
-#   ruby1.class # RuntimeError
-#
-# \OpenStruct:
-#   require 'json/add/ostruct'
-#   ruby0 = OpenStruct.new(name: 'Matz', language: 'Ruby') # #<OpenStruct name="Matz", language="Ruby">
-#   json = JSON.generate(ruby0) # {"json_class":"OpenStruct","t":{"name":"Matz","language":"Ruby"}}
-#   ruby1 = JSON.parse(json, create_additions: true) # #<OpenStruct name="Matz", language="Ruby">
-#   ruby1.class # OpenStruct
-#
-# \Range:
-#   require 'json/add/range'
-#   ruby0 = Range.new(0, 2) # 0..2
-#   json = JSON.generate(ruby0) # {"json_class":"Range","a":[0,2,false]}
-#   ruby1 = JSON.parse(json, create_additions: true) # 0..2
-#   ruby1.class # Range
-#
-# \Rational:
-#   require 'json/add/rational'
-#   ruby0 = Rational(1, 3) # 1/3
-#   json = JSON.generate(ruby0) # {"json_class":"Rational","n":1,"d":3}
-#   ruby1 = JSON.parse(json, create_additions: true) # 1/3
-#   ruby1.class # Rational
-#
-# \Regexp:
-#   require 'json/add/regexp'
-#   ruby0 = Regexp.new('foo') # (?-mix:foo)
-#   json = JSON.generate(ruby0) # {"json_class":"Regexp","o":0,"s":"foo"}
-#   ruby1 = JSON.parse(json, create_additions: true) # (?-mix:foo)
-#   ruby1.class # Regexp
-#
-# \Set:
-#   require 'json/add/set'
-#   ruby0 = Set.new([0, 1, 2]) # #<Set: {0, 1, 2}>
-#   json = JSON.generate(ruby0) # {"json_class":"Set","a":[0,1,2]}
-#   ruby1 = JSON.parse(json, create_additions: true) # #<Set: {0, 1, 2}>
-#   ruby1.class # Set
-#
-# \Struct:
-#   require 'json/add/struct'
-#   Customer = Struct.new(:name, :address) # Customer
-#   ruby0 = Customer.new("Dave", "123 Main") # #<struct Customer name="Dave", address="123 Main">
-#   json = JSON.generate(ruby0) # {"json_class":"Customer","v":["Dave","123 Main"]}
-#   ruby1 = JSON.parse(json, create_additions: true) # #<struct Customer name="Dave", address="123 Main">
-#   ruby1.class # Customer
-#
-# \Symbol:
-#   require 'json/add/symbol'
-#   ruby0 = :foo # foo
-#   json = JSON.generate(ruby0) # {"json_class":"Symbol","s":"foo"}
-#   ruby1 = JSON.parse(json, create_additions: true) # foo
-#   ruby1.class # Symbol
-#
-# \Time:
-#   require 'json/add/time'
-#   ruby0 = Time.now # 2020-05-02 11:28:26 -0500
-#   json = JSON.generate(ruby0) # {"json_class":"Time","s":1588436906,"n":840560000}
-#   ruby1 = JSON.parse(json, create_additions: true) # 2020-05-02 11:28:26 -0500
-#   ruby1.class # Time
-#
-#
-# === Custom \JSON Additions
-#
-# In addition to the \JSON additions provided,
-# you can craft \JSON additions of your own,
-# either for Ruby built-in classes or for user-defined classes.
-#
-# Here's a user-defined class +Foo+:
-#   class Foo
-#     attr_accessor :bar, :baz
-#     def initialize(bar, baz)
-#       self.bar = bar
-#       self.baz = baz
-#     end
-#   end
-#
-# Here's the \JSON addition for it:
-#   # Extend class Foo with JSON addition.
-#   class Foo
-#     # Serialize Foo object with its class name and arguments
-#     def to_json(*args)
-#       {
-#         JSON.create_id  => self.class.name,
-#         'a'             => [ bar, baz ]
-#       }.to_json(*args)
-#     end
-#     # Deserialize JSON string by constructing new Foo object with arguments.
-#     def self.json_create(object)
-#       new(*object['a'])
-#     end
-#   end
-#
-# Demonstration:
-#   require 'json'
-#   # This Foo object has no custom addition.
-#   foo0 = Foo.new(0, 1)
-#   json0 = JSON.generate(foo0)
-#   obj0 = JSON.parse(json0)
-#   # Lood the custom addition.
-#   require_relative 'foo_addition'
-#   # This foo has the custom addition.
-#   foo1 = Foo.new(0, 1)
-#   json1 = JSON.generate(foo1)
-#   obj1 = JSON.parse(json1, create_additions: true)
-#   #   Make a nice display.
-#   display = <<~EOT
-#     Generated JSON:
-#       Without custom addition:  #{json0} (#{json0.class})
-#       With custom addition:     #{json1} (#{json1.class})
-#     Parsed JSON:
-#       Without custom addition:  #{obj0.inspect} (#{obj0.class})
-#       With custom addition:     #{obj1.inspect} (#{obj1.class})
-#   EOT
-#   puts display
-#
-# Output:
-#
-#   Generated JSON:
-#     Without custom addition:  "#<Foo:0x0000000006534e80>" (String)
-#     With custom addition:     {"json_class":"Foo","a":[0,1]} (String)
-#   Parsed JSON:
-#     Without custom addition:  "#<Foo:0x0000000006534e80>" (String)
-#     With custom addition:     #<Foo:0x0000000006473bb8 @bar=0, @baz=1> (Foo)
-#
-# source://json//lib/json/version.rb#3
+# pkg:gem/json#lib/json/version.rb:3
 module JSON
   private
 
   # :call-seq:
-  #   JSON.dump(obj, io = nil, limit = nil)
+  #   JSON.dump(obj, io = nil, _deprecated_limit = nil, options = nil)
   #
   # Dumps +obj+ as a \JSON string, i.e. calls generate on the object and returns the result.
-  #
-  # The default options can be changed via method JSON.dump_default_options.
   #
   # - Argument +io+, if given, should respond to method +write+;
   #   the \JSON \String is written to +io+, and +io+ is returned.
   #   If +io+ is not given, the \JSON \String is returned.
-  # - Argument +limit+, if given, is passed to JSON.generate as option +max_nesting+.
-  #
+  # - Argument +_deprecated_limit+ is deprecated, pass the +:max_nesting+ option instead.
   # ---
   #
   # When argument +io+ is not given, returns the \JSON \String generated from +obj+:
@@ -671,35 +486,15 @@ module JSON
   # Output:
   #   {"foo":[0,1],"bar":{"baz":2,"bat":3},"bam":"bad"}
   #
-  # source://json//lib/json/common.rb#893
-  def dump(obj, anIO = T.unsafe(nil), limit = T.unsafe(nil), kwargs = T.unsafe(nil)); end
-
-  # :call-seq:
-  #   JSON.fast_generate(obj, opts) -> new_string
-  #
-  # Arguments +obj+ and +opts+ here are the same as
-  # arguments +obj+ and +opts+ in JSON.generate.
-  #
-  # By default, generates \JSON data without checking
-  # for circular references in +obj+ (option +max_nesting+ set to +false+, disabled).
-  #
-  # Raises an exception if +obj+ contains circular references:
-  #   a = []; b = []; a.push(b); b.push(a)
-  #   # Raises SystemStackError (stack level too deep):
-  #   JSON.fast_generate(a)
-  #
-  # source://json//lib/json/common.rb#446
-  def fast_generate(obj, opts = T.unsafe(nil)); end
-
-  # source://json//lib/json/common.rb#938
-  def fast_unparse(*_arg0, **_arg1, &_arg2); end
+  # pkg:gem/json#lib/json/common.rb:748
+  def dump(obj, anIO = T.unsafe(nil), _deprecated_limit = T.unsafe(nil), kwargs = T.unsafe(nil)); end
 
   # :call-seq:
   #   JSON.generate(obj, opts = nil) -> new_string
   #
   # Returns a \String containing the generated \JSON data.
   #
-  # See also JSON.fast_generate, JSON.pretty_generate.
+  # See also JSON.pretty_generate.
   #
   # Argument +obj+ is the Ruby object to be converted to \JSON.
   #
@@ -727,26 +522,17 @@ module JSON
   #
   # Raises an exception if +obj+ contains circular references:
   #   a = []; b = []; a.push(b); b.push(a)
-  #   # Raises JSON::NestingError (nesting of 100 is too deep):
+  #   # Raises JSON::NestingError (nesting of 100 is too deep. Did you try to serialize objects with circular references?):
   #   JSON.generate(a)
   #
-  # source://json//lib/json/common.rb#425
+  # pkg:gem/json#lib/json/common.rb:374
   def generate(obj, opts = T.unsafe(nil)); end
 
   # :call-seq:
+  #   JSON.load(source, options = {}) -> object
   #   JSON.load(source, proc = nil, options = {}) -> object
   #
   # Returns the Ruby objects created by parsing the given +source+.
-  #
-  # BEWARE: This method is meant to serialise data from trusted user input,
-  # like from your own database server or clients under your control, it could
-  # be dangerous to allow untrusted users to pass JSON sources into it.
-  # If you must use it, use JSON.unsafe_load instead to make it clear.
-  #
-  # Since JSON version 2.8.0, `load` emits a deprecation warning when a
-  # non native type is deserialized, without `create_additions` being explicitly
-  # enabled, and in JSON version 3.0, `load` will have `create_additions` disabled
-  # by default.
   #
   # - Argument +source+ must be, or be convertible to, a \String:
   #   - If +source+ responds to instance method +to_str+,
@@ -764,7 +550,6 @@ module JSON
   #   See details below.
   # - Argument +opts+, if given, contains a \Hash of options for the parsing.
   #   See {Parsing Options}[#module-JSON-label-Parsing+Options].
-  #   The default options can be changed via method JSON.load_default_options=.
   #
   # ---
   #
@@ -847,6 +632,7 @@ module JSON
   #     when Array
   #       obj.map! {|v| deserialize_obj v }
   #     end
+  #     obj
   #   })
   #   pp ruby
   # Output:
@@ -868,30 +654,30 @@ module JSON
   #      #<Admin:0x00000000064c41f8
   #      @attributes={"type"=>"Admin", "password"=>"0wn3d"}>}
   #
-  # source://json//lib/json/common.rb#827
-  def load(source, proc = T.unsafe(nil), options = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:702
+  def load(source, proc = T.unsafe(nil), allow_blank: T.unsafe(nil), **options); end
 
   # :call-seq:
-  #   JSON.load_file(path, opts={}) -> object
+  #   JSON.load_file(path, **) -> object
   #
   # Calls:
-  #   parse(File.read(path), opts)
+  #   parse(File.read(path), **)
   #
   # See method #parse.
   #
-  # source://json//lib/json/common.rb#374
-  def load_file(filespec, opts = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:323
+  def load_file(filespec, **options); end
 
   # :call-seq:
-  #   JSON.load_file!(path, opts = {})
+  #   JSON.load_file!(path, **)
   #
   # Calls:
-  #   JSON.parse!(File.read(path, opts))
+  #   JSON.parse!(File.read(path), **)
   #
   # See method #parse!
   #
-  # source://json//lib/json/common.rb#385
-  def load_file!(filespec, opts = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:334
+  def load_file!(filespec, **options); end
 
   # :call-seq:
   #   JSON.parse(source, opts) -> object
@@ -938,11 +724,11 @@ module JSON
   # ---
   #
   # Raises an exception if +source+ is not valid JSON:
-  #   # Raises JSON::ParserError (783: unexpected token at ''):
-  #   JSON.parse('')
+  #   # Raises JSON::ParserError (unexpected character: 'invalid' at line 1 column 1):
+  #   JSON.parse('invalid')
   #
-  # source://json//lib/json/common.rb#337
-  def parse(source, opts = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:292
+  def parse(source, on_load: T.unsafe(nil), object_class: T.unsafe(nil), array_class: T.unsafe(nil), **options); end
 
   # :call-seq:
   #   JSON.parse!(source, opts) -> object
@@ -956,8 +742,8 @@ module JSON
   #   which disables checking for nesting depth.
   # - Option +allow_nan+, if not provided, defaults to +true+.
   #
-  # source://json//lib/json/common.rb#359
-  def parse!(source, opts = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:312
+  def parse!(source, **options); end
 
   # :call-seq:
   #   JSON.pretty_generate(obj, opts = nil) -> new_string
@@ -989,28 +775,16 @@ module JSON
   #     }
   #   }
   #
-  # source://json//lib/json/common.rb#493
+  # pkg:gem/json#lib/json/common.rb:420
   def pretty_generate(obj, opts = T.unsafe(nil)); end
 
-  # source://json//lib/json/common.rb#948
-  def pretty_unparse(*_arg0, **_arg1, &_arg2); end
-
-  # source://json//lib/json/common.rb#958
-  def restore(*_arg0, **_arg1, &_arg2); end
-
-  # :stopdoc:
-  # All these were meant to be deprecated circa 2009, but were just set as undocumented
-  # so usage still exist in the wild.
-  #
-  # source://json//lib/json/common.rb#928
-  def unparse(*_arg0, **_arg1, &_arg2); end
-
   # :call-seq:
+  #   JSON.unsafe_load(source, options = {}) -> object
   #   JSON.unsafe_load(source, proc = nil, options = {}) -> object
   #
   # Returns the Ruby objects created by parsing the given +source+.
   #
-  # BEWARE: This method is meant to serialise data from trusted user input,
+  # BEWARE: This method is meant to deserialise data from trusted user input,
   # like from your own database server or clients under your control, it could
   # be dangerous to allow untrusted users to pass JSON sources into it.
   #
@@ -1030,7 +804,6 @@ module JSON
   #   See details below.
   # - Argument +opts+, if given, contains a \Hash of options for the parsing.
   #   See {Parsing Options}[#module-JSON-label-Parsing+Options].
-  #   The default options can be changed via method JSON.unsafe_load_default_options=.
   #
   # ---
   #
@@ -1113,6 +886,7 @@ module JSON
   #     when Array
   #       obj.map! {|v| deserialize_obj v }
   #     end
+  #     obj
   #   })
   #   pp ruby
   # Output:
@@ -1134,8 +908,8 @@ module JSON
   #      #<Admin:0x00000000064c41f8
   #      @attributes={"type"=>"Admin", "password"=>"0wn3d"}>}
   #
-  # source://json//lib/json/common.rb#667
-  def unsafe_load(source, proc = T.unsafe(nil), options = T.unsafe(nil)); end
+  # pkg:gem/json#lib/json/common.rb:572
+  def unsafe_load(source, proc = T.unsafe(nil), **options); end
 
   class << self
     # :call-seq:
@@ -1150,45 +924,18 @@ module JSON
     #   ruby = [0, 1, nil]
     #   JSON[ruby] # => '[0,1,null]'
     #
-    # source://json//lib/json/common.rb#127
+    # pkg:gem/json#lib/json/common.rb:54
     def [](object, opts = T.unsafe(nil)); end
 
-    # Returns the current create identifier.
-    # See also JSON.create_id=.
-    #
-    # source://json//lib/json/common.rb#220
-    def create_id; end
-
-    # Sets create identifier, which is used to decide if the _json_create_
-    # hook of a class should be called; initial value is +json_class+:
-    #   JSON.create_id # => 'json_class'
-    #
-    # source://json//lib/json/common.rb#214
-    def create_id=(new_value); end
-
-    # Return the constant located at _path_. The format of _path_ has to be
-    # either ::A::B::C or A::B::C. In any case, A has to be located at the top
-    # level (absolute namespace path?). If there doesn't exist a constant at
-    # the given path, an ArgumentError is raised.
-    #
-    # source://json//lib/json/common.rb#154
-    def deep_const_get(path); end
-
-    # source://json//lib/json/common.rb#99
-    def deprecation_warning(message, uplevel = T.unsafe(nil)); end
-
     # :call-seq:
-    #   JSON.dump(obj, io = nil, limit = nil)
+    #   JSON.dump(obj, io = nil, _deprecated_limit = nil, options = nil)
     #
     # Dumps +obj+ as a \JSON string, i.e. calls generate on the object and returns the result.
-    #
-    # The default options can be changed via method JSON.dump_default_options.
     #
     # - Argument +io+, if given, should respond to method +write+;
     #   the \JSON \String is written to +io+, and +io+ is returned.
     #   If +io+ is not given, the \JSON \String is returned.
-    # - Argument +limit+, if given, is passed to JSON.generate as option +max_nesting+.
-    #
+    # - Argument +_deprecated_limit+ is deprecated, pass the +:max_nesting+ option instead.
     # ---
     #
     # When argument +io+ is not given, returns the \JSON \String generated from +obj+:
@@ -1205,35 +952,15 @@ module JSON
     # Output:
     #   {"foo":[0,1],"bar":{"baz":2,"bat":3},"bam":"bad"}
     #
-    # source://json//lib/json/common.rb#893
-    def dump(obj, anIO = T.unsafe(nil), limit = T.unsafe(nil), kwargs = T.unsafe(nil)); end
-
-    # :call-seq:
-    #   JSON.fast_generate(obj, opts) -> new_string
-    #
-    # Arguments +obj+ and +opts+ here are the same as
-    # arguments +obj+ and +opts+ in JSON.generate.
-    #
-    # By default, generates \JSON data without checking
-    # for circular references in +obj+ (option +max_nesting+ set to +false+, disabled).
-    #
-    # Raises an exception if +obj+ contains circular references:
-    #   a = []; b = []; a.push(b); b.push(a)
-    #   # Raises SystemStackError (stack level too deep):
-    #   JSON.fast_generate(a)
-    #
-    # source://json//lib/json/common.rb#446
-    def fast_generate(obj, opts = T.unsafe(nil)); end
-
-    # source://json//lib/json/common.rb#938
-    def fast_unparse(*_arg0, **_arg1, &_arg2); end
+    # pkg:gem/json#lib/json/common.rb:748
+    def dump(obj, anIO = T.unsafe(nil), _deprecated_limit = T.unsafe(nil), kwargs = T.unsafe(nil)); end
 
     # :call-seq:
     #   JSON.generate(obj, opts = nil) -> new_string
     #
     # Returns a \String containing the generated \JSON data.
     #
-    # See also JSON.fast_generate, JSON.pretty_generate.
+    # See also JSON.pretty_generate.
     #
     # Argument +obj+ is the Ruby object to be converted to \JSON.
     #
@@ -1261,36 +988,27 @@ module JSON
     #
     # Raises an exception if +obj+ contains circular references:
     #   a = []; b = []; a.push(b); b.push(a)
-    #   # Raises JSON::NestingError (nesting of 100 is too deep):
+    #   # Raises JSON::NestingError (nesting of 100 is too deep. Did you try to serialize objects with circular references?):
     #   JSON.generate(a)
     #
-    # source://json//lib/json/common.rb#425
+    # pkg:gem/json#lib/json/common.rb:374
     def generate(obj, opts = T.unsafe(nil)); end
 
     # Returns the JSON generator module that is used by JSON.
     #
-    # source://json//lib/json/common.rb#182
+    # pkg:gem/json#lib/json/common.rb:104
     def generator; end
 
     # Set the module _generator_ to be used by JSON.
     #
-    # source://json//lib/json/common.rb#161
+    # pkg:gem/json#lib/json/common.rb:80
     def generator=(generator); end
 
     # :call-seq:
+    #   JSON.load(source, options = {}) -> object
     #   JSON.load(source, proc = nil, options = {}) -> object
     #
     # Returns the Ruby objects created by parsing the given +source+.
-    #
-    # BEWARE: This method is meant to serialise data from trusted user input,
-    # like from your own database server or clients under your control, it could
-    # be dangerous to allow untrusted users to pass JSON sources into it.
-    # If you must use it, use JSON.unsafe_load instead to make it clear.
-    #
-    # Since JSON version 2.8.0, `load` emits a deprecation warning when a
-    # non native type is deserialized, without `create_additions` being explicitly
-    # enabled, and in JSON version 3.0, `load` will have `create_additions` disabled
-    # by default.
     #
     # - Argument +source+ must be, or be convertible to, a \String:
     #   - If +source+ responds to instance method +to_str+,
@@ -1308,7 +1026,6 @@ module JSON
     #   See details below.
     # - Argument +opts+, if given, contains a \Hash of options for the parsing.
     #   See {Parsing Options}[#module-JSON-label-Parsing+Options].
-    #   The default options can be changed via method JSON.load_default_options=.
     #
     # ---
     #
@@ -1391,6 +1108,7 @@ module JSON
     #     when Array
     #       obj.map! {|v| deserialize_obj v }
     #     end
+    #     obj
     #   })
     #   pp ruby
     # Output:
@@ -1412,30 +1130,30 @@ module JSON
     #      #<Admin:0x00000000064c41f8
     #      @attributes={"type"=>"Admin", "password"=>"0wn3d"}>}
     #
-    # source://json//lib/json/common.rb#827
-    def load(source, proc = T.unsafe(nil), options = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:702
+    def load(source, proc = T.unsafe(nil), allow_blank: T.unsafe(nil), **options); end
 
     # :call-seq:
-    #   JSON.load_file(path, opts={}) -> object
+    #   JSON.load_file(path, **) -> object
     #
     # Calls:
-    #   parse(File.read(path), opts)
+    #   parse(File.read(path), **)
     #
     # See method #parse.
     #
-    # source://json//lib/json/common.rb#374
-    def load_file(filespec, opts = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:323
+    def load_file(filespec, **options); end
 
     # :call-seq:
-    #   JSON.load_file!(path, opts = {})
+    #   JSON.load_file!(path, **)
     #
     # Calls:
-    #   JSON.parse!(File.read(path, opts))
+    #   JSON.parse!(File.read(path), **)
     #
     # See method #parse!
     #
-    # source://json//lib/json/common.rb#385
-    def load_file!(filespec, opts = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:334
+    def load_file!(filespec, **options); end
 
     # :call-seq:
     #   JSON.parse(source, opts) -> object
@@ -1482,11 +1200,11 @@ module JSON
     # ---
     #
     # Raises an exception if +source+ is not valid JSON:
-    #   # Raises JSON::ParserError (783: unexpected token at ''):
-    #   JSON.parse('')
+    #   # Raises JSON::ParserError (unexpected character: 'invalid' at line 1 column 1):
+    #   JSON.parse('invalid')
     #
-    # source://json//lib/json/common.rb#337
-    def parse(source, opts = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:292
+    def parse(source, on_load: T.unsafe(nil), object_class: T.unsafe(nil), array_class: T.unsafe(nil), **options); end
 
     # :call-seq:
     #   JSON.parse!(source, opts) -> object
@@ -1500,17 +1218,17 @@ module JSON
     #   which disables checking for nesting depth.
     # - Option +allow_nan+, if not provided, defaults to +true+.
     #
-    # source://json//lib/json/common.rb#359
-    def parse!(source, opts = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:312
+    def parse!(source, **options); end
 
     # Returns the JSON parser class that is used by JSON.
     #
-    # source://json//lib/json/common.rb#141
+    # pkg:gem/json#lib/json/common.rb:70
     def parser; end
 
     # Set the JSON parser class _parser_ to be used by JSON.
     #
-    # source://json//lib/json/common.rb#144
+    # pkg:gem/json#lib/json/common.rb:73
     def parser=(parser); end
 
     # :call-seq:
@@ -1543,38 +1261,26 @@ module JSON
     #     }
     #   }
     #
-    # source://json//lib/json/common.rb#493
+    # pkg:gem/json#lib/json/common.rb:420
     def pretty_generate(obj, opts = T.unsafe(nil)); end
-
-    # source://json//lib/json/common.rb#948
-    def pretty_unparse(*_arg0, **_arg1, &_arg2); end
-
-    # source://json//lib/json/common.rb#958
-    def restore(*_arg0, **_arg1, &_arg2); end
 
     # Sets or Returns the JSON generator state class that is used by JSON.
     #
-    # source://json//lib/json/common.rb#185
+    # pkg:gem/json#lib/json/common.rb:107
     def state; end
 
     # Sets or Returns the JSON generator state class that is used by JSON.
     #
-    # source://json//lib/json/common.rb#185
+    # pkg:gem/json#lib/json/common.rb:107
     def state=(_arg0); end
 
-    # :stopdoc:
-    # All these were meant to be deprecated circa 2009, but were just set as undocumented
-    # so usage still exist in the wild.
-    #
-    # source://json//lib/json/common.rb#928
-    def unparse(*_arg0, **_arg1, &_arg2); end
-
     # :call-seq:
+    #   JSON.unsafe_load(source, options = {}) -> object
     #   JSON.unsafe_load(source, proc = nil, options = {}) -> object
     #
     # Returns the Ruby objects created by parsing the given +source+.
     #
-    # BEWARE: This method is meant to serialise data from trusted user input,
+    # BEWARE: This method is meant to deserialise data from trusted user input,
     # like from your own database server or clients under your control, it could
     # be dangerous to allow untrusted users to pass JSON sources into it.
     #
@@ -1594,7 +1300,6 @@ module JSON
     #   See details below.
     # - Argument +opts+, if given, contains a \Hash of options for the parsing.
     #   See {Parsing Options}[#module-JSON-label-Parsing+Options].
-    #   The default options can be changed via method JSON.unsafe_load_default_options=.
     #
     # ---
     #
@@ -1677,6 +1382,7 @@ module JSON
     #     when Array
     #       obj.map! {|v| deserialize_obj v }
     #     end
+    #     obj
     #   })
     #   pp ruby
     # Output:
@@ -1698,16 +1404,15 @@ module JSON
     #      #<Admin:0x00000000064c41f8
     #      @attributes={"type"=>"Admin", "password"=>"0wn3d"}>}
     #
-    # source://json//lib/json/common.rb#667
-    def unsafe_load(source, proc = T.unsafe(nil), options = T.unsafe(nil)); end
+    # pkg:gem/json#lib/json/common.rb:572
+    def unsafe_load(source, proc = T.unsafe(nil), **options); end
 
     private
 
-    # source://json//lib/json/common.rb#971
-    def const_missing(const_name); end
-
-    # source://json//lib/json/common.rb#189
-    def deprecated_singleton_attr_accessor(*attrs); end
+    # Called from the extension when a hash has both string and symbol keys
+    #
+    # pkg:gem/json#lib/json/common.rb:112
+    def on_mixed_keys_hash(hash); end
   end
 end
 
@@ -1721,16 +1426,17 @@ end
 #
 #   MyApp::JSONC_CODER.load(document)
 #
-# source://json//lib/json/common.rb#997
+# pkg:gem/json#lib/json/common.rb:788
 class JSON::Coder
   # :call-seq:
-  #   JSON.new(options = nil, &block)
+  #   JSON::Coder.new(**options, &block)
   #
-  # Argument +options+, if given, contains a \Hash of options for both parsing and generating.
-  # See {Parsing Options}[#module-JSON-label-Parsing+Options], and {Generating Options}[#module-JSON-label-Generating+Options].
+  # Keyword arguments +options+, if given, are options for both parsing and generating.
+  # See {Parsing Options}[rdoc-ref:JSON@Parsing+Options],
+  # and {Generating Options}[rdoc-ref:JSON@Generating+Options].
   #
   # For generation, the <tt>strict: true</tt> option is always set. When a Ruby object with no native \JSON counterpart is
-  # encoutered, the block provided to the initialize method is invoked, and must return a Ruby object that has a native
+  # encountered, the block provided to the initialize method is invoked, and must return a Ruby object that has a native
   # \JSON counterpart:
   #
   #  module MyApp
@@ -1746,10 +1452,11 @@ class JSON::Coder
   #
   #  puts MyApp::API_JSON_CODER.dump(Time.now.utc) # => "2025-01-21T08:41:44.286Z"
   #
-  # @return [Coder] a new instance of Coder
+  # The conversion callback can also be passed as +as_json:+. If both are given, the block takes precedence.
+  # Passing +false+ or +nil+ for +strict:+ raises ArgumentError.
   #
-  # source://json//lib/json/common.rb#1021
-  def initialize(options = T.unsafe(nil), &as_json); end
+  # pkg:gem/json#lib/json/common.rb:837
+  def initialize(object_class: T.unsafe(nil), array_class: T.unsafe(nil), on_load: T.unsafe(nil), strict: T.unsafe(nil), **options, &as_json); end
 
   # call-seq:
   #   dump(object) -> String
@@ -1757,16 +1464,10 @@ class JSON::Coder
   #
   # Serialize the given object into a \JSON document.
   #
-  # source://json//lib/json/common.rb#1039
+  # pkg:gem/json#lib/json/common.rb:860
   def dump(object, io = T.unsafe(nil)); end
 
-  # call-seq:
-  #   dump(object) -> String
-  #   dump(object, io) -> io
-  #
-  # Serialize the given object into a \JSON document.
-  #
-  # source://json//lib/json/common.rb#1039
+  # pkg:gem/json#lib/json/common.rb:863
   def generate(object, io = T.unsafe(nil)); end
 
   # call-seq:
@@ -1774,7 +1475,7 @@ class JSON::Coder
   #
   # Parse the given \JSON document and return an equivalent Ruby object.
   #
-  # source://json//lib/json/common.rb#1048
+  # pkg:gem/json#lib/json/common.rb:869
   def load(source); end
 
   # call-seq:
@@ -1782,111 +1483,238 @@ class JSON::Coder
   #
   # Parse the given \JSON document and return an equivalent Ruby object.
   #
-  # source://json//lib/json/common.rb#1057
+  # pkg:gem/json#lib/json/common.rb:878
   def load_file(path); end
 
-  # call-seq:
-  #   load(string) -> Object
-  #
-  # Parse the given \JSON document and return an equivalent Ruby object.
-  #
-  # source://json//lib/json/common.rb#1048
+  # pkg:gem/json#lib/json/common.rb:872
   def parse(source); end
 end
 
-module JSON::Ext::Generator::GeneratorMethods::String
-  mixes_in_class_methods ::JSON::Ext::Generator::GeneratorMethods::String::Extend
+# pkg:gem/json#lib/json/common.rb:803
+JSON::Coder::EXCLUDED_GENERATOR_OPTIONS = T.let(T.unsafe(nil), Array)
+
+# pkg:gem/json#lib/json/common.rb:789
+JSON::Coder::PARSER_OPTIONS = T.let(T.unsafe(nil), Array)
+
+# This module holds all the modules/classes that implement JSON's
+# functionality as C extensions.
+#
+# pkg:gem/json#lib/json/ext.rb:8
+module JSON::Ext
+  class << self
+    # pkg:gem/json#lib/json/ext.rb:46
+    def coerce_key(key, as_json); end
+
+    # pkg:gem/json#lib/json/ext.rb:80
+    def on_duplicate_key(hash, as_json); end
+
+    # pkg:gem/json#lib/json/ext.rb:33
+    def shareable_lambda(block); end
+
+    # pkg:gem/json#lib/json/ext.rb:42
+    def valid_encoding?(str); end
+  end
 end
 
-# source://json//lib/json/ext/generator/state.rb#6
+# pkg:gem/json#lib/json/ext.rb:101
 class JSON::Ext::Generator::State
   # call-seq: new(opts = {})
   #
   # Instantiates a new State object, configured by _opts_.
   #
-  # _opts_ can have the following keys:
+  # Argument +opts+, if given, contains a \Hash of options for the generation.
+  # See {Generating Options}[rdoc-ref:JSON@Generating+Options].
   #
-  # * *indent*: a string used to indent levels (default: ''),
-  # * *space*: a string that is put after, a : or , delimiter (default: ''),
-  # * *space_before*: a string that is put before a : pair delimiter (default: ''),
-  # * *object_nl*: a string that is put at the end of a JSON object (default: ''),
-  # * *array_nl*: a string that is put at the end of a JSON array (default: ''),
-  # * *allow_nan*: true if NaN, Infinity, and -Infinity should be
-  #   generated, otherwise an exception is thrown, if these values are
-  #   encountered. This options defaults to false.
-  # * *ascii_only*: true if only ASCII characters should be generated. This
-  #   option defaults to false.
-  # * *buffer_initial_length*: sets the initial length of the generator's
-  #   internal buffer.
-  #
-  # @return [State] a new instance of State
-  #
-  # source://json//lib/json/ext/generator/state.rb#25
+  # pkg:gem/json#lib/json/ext.rb:101
   def initialize(opts = T.unsafe(nil)); end
 
-  # call-seq: [](name)
-  #
-  # Returns the value returned by method +name+.
-  #
-  # source://json//lib/json/ext/generator/state.rb#84
-  def [](name); end
+  # pkg:gem/json#lib/json/ext.rb:101
+  def _generate_no_fallback(*_arg0); end
 
-  # call-seq: []=(name, value)
-  #
-  # Sets the attribute name to value.
-  #
-  # source://json//lib/json/ext/generator/state.rb#96
-  def []=(name, value); end
+  # pkg:gem/json#lib/json/ext.rb:101
+  def allow_nan=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def allow_nan?; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def array_nl; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def array_nl=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def as_json; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def as_json=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def ascii_only=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def ascii_only?; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def buffer_initial_length; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def buffer_initial_length=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def check_circular?; end
 
   # call-seq: configure(opts)
   #
   # Configure this State instance with the Hash _opts_, and return
   # itself.
   #
-  # source://json//lib/json/ext/generator/state.rb#35
+  # pkg:gem/json#lib/json/ext/generator/state.rb:23
   def configure(opts); end
 
-  # call-seq: configure(opts)
-  #
-  # Configure this State instance with the Hash _opts_, and return
-  # itself.
-  #
-  # source://json//lib/json/ext/generator/state.rb#35
+  # pkg:gem/json#lib/json/ext.rb:101
+  def depth; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def depth=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def generate(*_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def indent; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def indent=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def max_nesting; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def max_nesting=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext/generator/state.rb:36
   def merge(opts); end
 
+  # pkg:gem/json#lib/json/ext.rb:101
+  def object_nl; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def object_nl=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def rfc8785=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def rfc8785?; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def script_safe; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def script_safe=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def script_safe?; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def sort_keys; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def sort_keys=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def space; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def space=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def space_before; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def space_before=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def strict; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def strict=(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def strict?; end
+
   # call-seq: to_h
   #
   # Returns the configuration instance variables as a hash, that can be
   # passed to the configure method.
   #
-  # source://json//lib/json/ext/generator/state.rb#54
+  # pkg:gem/json#lib/json/ext/generator/state.rb:42
   def to_h; end
 
-  # call-seq: to_h
-  #
-  # Returns the configuration instance variables as a hash, that can be
-  # passed to the configure method.
-  #
-  # source://json//lib/json/ext/generator/state.rb#54
+  # pkg:gem/json#lib/json/ext/generator/state.rb:69
   def to_hash; end
+
+  private
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def _configure(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def allow_duplicate_key?; end
+
+  # pkg:gem/json#lib/json/ext.rb:101
+  def initialize_copy(_arg0); end
+
+  class << self
+    # pkg:gem/json#lib/json/ext.rb:101
+    def _generate_no_fallback(_arg0, _arg1, _arg2); end
+
+    # pkg:gem/json#lib/json/ext.rb:101
+    def default_sort_keys_proc=(_arg0); end
+
+    # pkg:gem/json#lib/json/ext.rb:101
+    def from_state(_arg0); end
+
+    # pkg:gem/json#lib/json/ext.rb:101
+    def generate(_arg0, _arg1, _arg2); end
+
+    # pkg:gem/json#lib/json/ext.rb:101
+    def rfc8785_number_formatter_proc=(_arg0); end
+
+    # pkg:gem/json#lib/json/ext.rb:101
+    def rfc8785_sort_keys_proc=(_arg0); end
+  end
 end
 
-# source://json//lib/json/ext.rb#9
+# pkg:gem/json#lib/json/ext.rb:9
 class JSON::Ext::Parser
-  # @return [Parser] a new instance of Parser
-  #
-  # source://json//lib/json/ext.rb#17
+  # pkg:gem/json#lib/json/ext.rb:17
   def initialize(source, opts = T.unsafe(nil)); end
 
-  # source://json//lib/json/ext.rb#26
+  # pkg:gem/json#lib/json/ext.rb:26
   def parse; end
 
-  # source://json//lib/json/ext.rb#22
+  # pkg:gem/json#lib/json/ext.rb:22
   def source; end
+
+  class << self
+    # pkg:gem/json#lib/json/ext.rb:11
+    def parse(_arg0, _arg1); end
+  end
 end
 
-# source://json//lib/json/ext.rb#32
+# pkg:gem/json#lib/json/ext.rb:94
 JSON::Ext::Parser::Config = JSON::Ext::ParserConfig
+
+# pkg:gem/json#lib/json/ext.rb:93
+class JSON::Ext::ParserConfig
+  # pkg:gem/json#lib/json/ext.rb:93
+  def initialize(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def parse(_arg0); end
+end
 
 # Fragment of JSON document that is to be included as is:
 #   fragment = JSON::Fragment.new("[1, 2, 3]")
@@ -1899,147 +1727,186 @@ JSON::Ext::Parser::Config = JSON::Ext::ParserConfig
 # Note: no validation is performed on the provided string. It is the
 # responsibility of the caller to ensure the string contains valid JSON.
 #
-# source://json//lib/json/common.rb#273
+# pkg:gem/json#lib/json/common.rb:228
 class JSON::Fragment < ::Struct
-  # @return [Fragment] a new instance of Fragment
-  #
-  # source://json//lib/json/common.rb#274
+  # pkg:gem/json#lib/json/common.rb:229
   def initialize(json); end
 
-  # Returns the value of attribute json
-  #
-  # @return [Object] the current value of json
+  # pkg:gem/json#lib/json/common.rb:228
   def json; end
 
-  # Sets the attribute json
-  #
-  # @param value [Object] the value to set the attribute json to.
-  # @return [Object] the newly set value
+  # pkg:gem/json#lib/json/common.rb:228
   def json=(_); end
 
-  # source://json//lib/json/common.rb#282
-  def to_json(state = T.unsafe(nil), *_arg1); end
+  # pkg:gem/json#lib/json/common.rb:237
+  def to_json(state = T.unsafe(nil), *); end
 
   class << self
+    # pkg:gem/json#lib/json/common.rb:228
     def [](*_arg0); end
+
+    # pkg:gem/json#lib/json/common.rb:228
     def inspect; end
+
+    # pkg:gem/json#lib/json/common.rb:228
     def keyword_init?; end
+
+    # pkg:gem/json#lib/json/common.rb:228
     def members; end
+
+    # pkg:gem/json#lib/json/common.rb:228
     def new(*_arg0); end
   end
 end
 
 # This exception is raised if a generator or unparser error occurs.
 #
-# source://json//lib/json/common.rb#243
+# pkg:gem/json#lib/json/common.rb:198
 class JSON::GeneratorError < ::JSON::JSONError
-  # @return [GeneratorError] a new instance of GeneratorError
-  #
-  # source://json//lib/json/common.rb#246
+  # pkg:gem/json#lib/json/common.rb:201
   def initialize(message, invalid_object = T.unsafe(nil)); end
 
-  # source://json//lib/json/common.rb#251
-  def detailed_message(*_arg0, **_arg1, &_arg2); end
+  # pkg:gem/json#lib/json/common.rb:206
+  def detailed_message(*, **, &); end
 
-  # Returns the value of attribute invalid_object.
-  #
-  # source://json//lib/json/common.rb#244
+  # pkg:gem/json#lib/json/common.rb:199
   def invalid_object; end
 end
 
-# source://json//lib/json/generic_object.rb#9
-class JSON::GenericObject < ::OpenStruct
-  # source://json//lib/json/generic_object.rb#67
-  def as_json(*_arg0); end
-
-  # source://json//lib/json/generic_object.rb#51
-  def to_hash; end
-
-  # source://json//lib/json/generic_object.rb#71
-  def to_json(*a); end
-
-  # source://json//lib/json/generic_object.rb#63
-  def |(other); end
-
-  class << self
-    # source://json//lib/json/generic_object.rb#45
-    def dump(obj, *args); end
-
-    # source://json//lib/json/generic_object.rb#25
-    def from_hash(object); end
-
-    # Sets the attribute json_creatable
-    #
-    # @param value the value to set the attribute json_creatable to.
-    #
-    # source://json//lib/json/generic_object.rb#17
-    def json_creatable=(_arg0); end
-
-    # @return [Boolean]
-    #
-    # source://json//lib/json/generic_object.rb#13
-    def json_creatable?; end
-
-    # source://json//lib/json/generic_object.rb#19
-    def json_create(data); end
-
-    # source://json//lib/json/generic_object.rb#40
-    def load(source, proc = T.unsafe(nil), opts = T.unsafe(nil)); end
-  end
+# pkg:gem/json#lib/json/common.rb:883
+module JSON::GeneratorMethods
+  # call-seq: to_json(*)
+  #
+  # Converts this object into a JSON string.
+  # If this object doesn't directly maps to a JSON native type,
+  # first convert it to a string (calling #to_s), then converts
+  # it to a JSON string, and returns the result.
+  # This is a fallback, if no special method #to_json was defined for some object.
+  #
+  # pkg:gem/json#lib/json/common.rb:891
+  def to_json(state = T.unsafe(nil), *); end
 end
 
-# source://json//lib/json/common.rb#342
-JSON::PARSE_L_OPTIONS = T.let(T.unsafe(nil), Hash)
-
-# source://json//lib/json/common.rb#455
+# pkg:gem/json#lib/json/common.rb:382
 JSON::PRETTY_GENERATE_OPTIONS = T.let(T.unsafe(nil), Hash)
 
-# source://json//lib/json/common.rb#147
+# pkg:gem/json#lib/json/common.rb:76
 JSON::Parser = JSON::Ext::Parser
 
 # This exception is raised if a parser error occurs.
 #
-# source://json//lib/json/common.rb#234
+# pkg:gem/json#lib/json/common.rb:136
 class JSON::ParserError < ::JSON::JSONError
-  # Returns the value of attribute column.
+  # One-based column number where the parser encountered an error, counted in Unicode codepoints.
+  # Is +nil+ when raised by JSON::ResumableParser.
   #
-  # source://json//lib/json/common.rb#235
+  # pkg:gem/json#lib/json/common.rb:143
   def column; end
 
-  # Returns the value of attribute line.
+  # Returns a best effort JSONPath string representing where in the document
+  # the parser encountered an error:
   #
-  # source://json//lib/json/common.rb#235
+  #   begin
+  #     JSON.parse('{"articles": [ { "title": invalid } ]}')
+  #   rescue JSON::ParserError => error
+  #     error.json_path # => "$.articles[0].title"
+  #   end
+  #
+  # pkg:gem/json#lib/json/common.rb:153
+  def json_path; end
+
+  # Line number where the parser encountered an error.
+  # Is +nil+ when raised by JSON::ResumableParser.
+  #
+  # pkg:gem/json#lib/json/common.rb:139
   def line; end
+
+  private
+
+  # pkg:gem/json#lib/json/common.rb:165
+  def build_json_path(segments); end
 end
 
-# source://json//lib/json/common.rb#8
+# pkg:gem/json#lib/json/common.rb:6
 module JSON::ParserOptions
   class << self
-    # source://json//lib/json/common.rb#10
-    def prepare(opts); end
+    # pkg:gem/json#lib/json/common.rb:8
+    def on_load(on_load, object_class, array_class); end
 
     private
 
-    # source://json//lib/json/common.rb#40
+    # pkg:gem/json#lib/json/common.rb:27
     def array_class_proc(array_class, on_load); end
 
-    # TODO: extract :create_additions support to another gem for version 3.0
-    #
-    # source://json//lib/json/common.rb#52
-    def create_additions_proc(opts); end
-
-    # source://json//lib/json/common.rb#90
-    def create_additions_warning; end
-
-    # source://json//lib/json/common.rb#29
+    # pkg:gem/json#lib/json/common.rb:16
     def object_class_proc(object_class, on_load); end
   end
 end
 
-# source://json//lib/json/common.rb#176
+# Not yet available on JRuby
+#
+# pkg:gem/json#lib/json/ext.rb:93
+class JSON::ResumableParser
+  # pkg:gem/json#lib/json/ext.rb:93
+  def initialize(*_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def <<(_arg0); end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def clear; end
+
+  # Returns whether the parser is entirely done: no unconsumed bytes in
+  # the buffer, no document under construction and no parsed value
+  # awaiting retrieval.
+  #
+  # The main use case is detecting a truncated stream once the input is
+  # exhausted:
+  #
+  #   loop do
+  #     begin
+  #       parser << socket.readpartial(4096)
+  #     rescue EOFError
+  #       break
+  #     end
+  #     while parser.parse
+  #       process(parser.value)
+  #     end
+  #   end
+  #   warn "stream was truncated" unless parser.empty?
+  #
+  # pkg:gem/json#lib/json/ext.rb:190
+  def empty?; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def eos?; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def parse; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def parsed_bytes; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def partial_value; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def partial_value?; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def rest; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def value; end
+
+  # pkg:gem/json#lib/json/ext.rb:93
+  def value?; end
+end
+
+# pkg:gem/json#lib/json/common.rb:98
 JSON::State = JSON::Ext::Generator::State
 
-# source://json//lib/json/common.rb#1063
+# pkg:gem/json#lib/json/common.rb:908
 module Kernel
   private
 
@@ -2050,38 +1917,13 @@ module Kernel
   # The _opts_ argument is passed through to generate/parse respectively. See
   # generate and parse for their documentation.
   #
-  # source://json//lib/json/common.rb#1102
+  # pkg:gem/json#lib/json/common.rb:917
   def JSON(object, opts = T.unsafe(nil)); end
-
-  # Outputs _objs_ to STDOUT as JSON strings in the shortest form, that is in
-  # one line.
-  #
-  # source://json//lib/json/common.rb#1068
-  def j(*objs); end
-
-  # Outputs _objs_ to STDOUT as JSON strings in a pretty format, with
-  # indentation and over many lines.
-  #
-  # source://json//lib/json/common.rb#1083
-  def jj(*objs); end
 end
 
-class NilClass
-  include ::JSON::Ext::Generator::GeneratorMethods::NilClass
-end
-
+# pkg:gem/json#lib/json/common.rb:922
 class Object < ::BasicObject
   include ::Kernel
   include ::PP::ObjectMixin
-  include ::JSON::Ext::Generator::GeneratorMethods::Object
-end
-
-class String
-  include ::Comparable
-  include ::JSON::Ext::Generator::GeneratorMethods::String
-  extend ::JSON::Ext::Generator::GeneratorMethods::String::Extend
-end
-
-class TrueClass
-  include ::JSON::Ext::Generator::GeneratorMethods::TrueClass
+  include ::JSON::GeneratorMethods
 end

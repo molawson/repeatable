@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Remove Gemfile.lock for older Ruby versions
-        if: ${{ fromJSON(matrix.ruby-version) < 3.2 }}
+        if: ${{ fromJSON(matrix.ruby-version) < 3.3 }}
         run: rm Gemfile.lock
       - name: Set up Ruby ${{ matrix.ruby-version }}
         uses: ruby/setup-ruby@v1
