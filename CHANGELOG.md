@@ -2,12 +2,17 @@
 
 ### Unreleased
 
+[Commits](https://github.com/molawson/repeatable/compare/v1.3.0...main)
+
+### 1.3.0 (2026-12-07)
+
 Chores:
 
 * Add support for Ruby 4.0
 * Deprecate support for Ruby 3.2
+* Package only runtime files (`lib/`, `rbi/`, and docs) in the gem
 
-[Commits](https://github.com/molawson/repeatable/compare/v1.2.1...main)
+[Commits](https://github.com/molawson/repeatable/compare/v1.2.1...v1.3.0)
 
 ### 1.2.1 (2025-09-09)
 
